@@ -18,6 +18,7 @@ import (
 
 	"github.com/abjelosevic88/pocket-homelab-cameras/internal/capture"
 	"github.com/abjelosevic88/pocket-homelab-cameras/internal/store"
+	core "github.com/abjelosevic88/pocket-homelab-core/sdk"
 )
 
 // The other Pocket apps. None of it is needed: when an app is not there,
@@ -674,16 +675,15 @@ func (s *Server) handleEventPhotos(w http.ResponseWriter, r *http.Request) {
 	t, _ := time.Parse(time.RFC3339Nano, ev.StartedAt)
 	when := t.UTC().Format(time.RFC3339)
 	name := fmt.Sprintf("camera-%s-%d.jpg", t.Local().Format("20060102-150405"), ev.ID)
-	body, ct := multipartFile("assetData", name, "image/jpeg", pic, map[string]string{
-		"deviceAssetId": fmt.Sprintf("pocket-cameras-%d-%d", ev.ID, firstPos(in.Frame, ev.Best)), "deviceId": "pocket-cameras",
-		"fileCreatedAt": when, "fileModifiedAt": when, "filename": name})
-	var res map[string]any
-	if err := sib.client.PostRaw(ctx, "/api/v1/immich/assets", nil, body, ct, &res); err != nil {
+	// Pocket Photos' library contract (photos/v1, sdk/photos.go): the dates, then the file
+	body, ct := multipartFile("file", name, "image/jpeg", pic, map[string]string{"taken": when, "modified": when})
+	var res core.PhotoUploaded
+	if err := sib.client.PostRaw(ctx, core.PhotosAssetsPath, nil, body, ct, &res); err != nil {
 		s.appFail(w, appPhotos, err)
 		return
 	}
 	msg := "Kept in Pocket Photos"
-	if str(res, "status") == "duplicate" {
+	if res.Duplicate {
 		msg = "Already in Pocket Photos"
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "text": msg, "url": linkTo(sib, "/")})
