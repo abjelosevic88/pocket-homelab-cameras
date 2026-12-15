@@ -51,6 +51,9 @@ type relay struct {
 	videoPID int
 	codec    string
 	gop      []byte // TS packets since the newest video key frame (nil until one came)
+	soundPID int
+	rt       *retimer    // evens out a camera's bad video timestamps (see retime.go)
+	rtSound  *soundTimer // and its sound's with them
 	ready    chan struct{}
 	closed   bool
 	err      error
@@ -188,7 +191,7 @@ func (r *relay) stopIfIdle() {
 
 func startRelay(url string) *relay {
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &relay{url: url, cancel: cancel, subs: map[*RelaySub]struct{}{}, pmtPID: -1, videoPID: -1, ready: make(chan struct{})}
+	r := &relay{url: url, cancel: cancel, subs: map[*RelaySub]struct{}{}, pmtPID: -1, videoPID: -1, soundPID: -1, ready: make(chan struct{}), rt: newRetimer(url)}
 	go r.run(ctx)
 	return r
 }
@@ -277,6 +280,7 @@ func (r *relay) read(ctx context.Context) error {
 func (r *relay) feed(pkts []byte) {
 	chunk := make([]byte, len(pkts))
 	copy(chunk, pkts)
+	now := time.Now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for i := 0; i+tsSize <= len(chunk); i += tsSize {
@@ -300,10 +304,23 @@ func (r *relay) feed(pkts []byte) {
 			if pusi && r.videoPID < 0 {
 				if vpid, codec := pmtVideo(p); vpid > 0 {
 					r.videoPID, r.codec = vpid, codec
+					r.soundPID = pmtSound(p)
 					close(r.ready)
 				}
 			}
 			continue
+		}
+		if r.rt != nil && r.videoPID >= 0 {
+			if pid == r.videoPID {
+				if pusi {
+					r.rt.stamp(p, now)
+				}
+			} else if pid == r.soundPID {
+				if r.rtSound == nil {
+					r.rtSound = &soundTimer{video: r.rt}
+				}
+				r.rtSound.packet(p, pusi)
+			}
 		}
 		if pid == r.videoPID && pusi && randomAccess(p) {
 			r.gop = r.gop[:0]
@@ -405,6 +422,22 @@ func pmtVideo(p []byte) (int, string) {
 		i += 5 + esl
 	}
 	return -1, ""
+}
+
+// pmtSound is the PID of the AAC (ADTS) sound, -1 when there is none.
+func pmtSound(p []byte) int {
+	s := section(p)
+	if len(s) < 16 || s[0] != 0x02 {
+		return -1
+	}
+	info := int(s[10]&0x0f)<<8 | int(s[11])
+	for i := 12 + info; i+5 <= len(s)-4; {
+		if s[i] == 0x0f {
+			return int(s[i+1]&0x1f)<<8 | int(s[i+2])
+		}
+		i += 5 + (int(s[i+3]&0x0f)<<8 | int(s[i+4]))
+	}
+	return -1
 }
 
 // relayedCmd is ffmpeg reading a relay on its standard input.

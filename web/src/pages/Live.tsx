@@ -8,7 +8,7 @@ import type { CamEvent, Camera, Home, Mode, ModeInfo } from '../lib/types'
 import { ago, fmtTime } from '../lib/format'
 import { Empty, Loading, useToast, errMsg } from '../components/ui'
 import { Icon } from '../components/icons'
-import { Dot, EventIcon, LabelChips, LivePicture, ModeSwitch } from '../components/bits'
+import { Dot, EventIcon, LabelChips, LiveTile, ModeSwitch } from '../components/bits'
 import { openCreate } from '../components/Layout'
 import { DiscoverDialog, CameraDialog } from '../components/dialogs'
 
@@ -46,6 +46,8 @@ export default function Live() {
 
   if (!cams) return <Loading />
   const counts = home?.today || {}
+  // live video in the tiles while there are few enough cameras to play at once; a picture every second or so beyond that
+  const videoTiles = cams.filter(c => c.enabled && c.kind === 'rtsp').length <= 6
   return (
     <div className="live-page">
       {mode && <section className="mode-card">
@@ -73,7 +75,7 @@ export default function Live() {
         <div className="cam-grid">
           {cams.map(c => (
             <button key={c.id} type="button" className={`cam-tile ${!c.enabled ? 'is-off' : ''} ${c.state.event ? 'is-moving' : ''}`} onClick={() => navigate(`/cameras/${c.id}`)}>
-              {c.enabled ? <LivePicture id={c.id} every={c.state.event ? 700 : 1500} alt={c.name} /> : <div className="live-pic"><div className="live-pic-off"><Icon name="pause" size={22} /><span>Switched off</span></div></div>}
+              {c.enabled ? <LiveTile key={c.state.online ? 'on' : 'off'} id={c.id} video={videoTiles && c.kind === 'rtsp'} every={c.state.event ? 700 : 1500} alt={c.name} /> : <div className="live-pic"><div className="live-pic-off"><Icon name="pause" size={22} /><span>Switched off</span></div></div>}
               <div className="cam-tile-bar">
                 <Dot tone={!c.enabled ? 'off' : c.state.online ? (c.state.event ? 'move' : 'ok') : 'bad'} title={!c.enabled ? 'Switched off' : c.state.online ? 'Online' : c.state.error || 'Offline'} />
                 <span className="grow ellipsis cam-tile-name">{c.name}</span>

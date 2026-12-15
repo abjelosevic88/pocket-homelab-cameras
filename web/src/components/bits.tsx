@@ -96,7 +96,7 @@ export function LiveStream({ id, hd, smooth, alt = '', onError }: { id: number; 
 
 /** An RTSP camera's live video as the camera sends it (its own rate, little
  *  delay); pictures instead where the browser cannot play it. */
-export function LiveVideo({ id, hd, alt = '' }: { id: number; hd?: boolean; alt?: string }) {
+export function LiveVideo({ id, hd, alt = '', fallback }: { id: number; hd?: boolean; alt?: string; fallback?: React.ReactNode }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [pictures, setPictures] = useState(() => !mediaSource())
   const [playing, setPlaying] = useState(false)
@@ -122,13 +122,23 @@ export function LiveVideo({ id, hd, alt = '' }: { id: number; hd?: boolean; alt?
     })
     return () => { stop(); window.clearTimeout(again) }
   }, [id, hd, pictures, visible, n])
-  if (pictures) return <LiveStream id={id} hd={hd} smooth alt={alt} />
+  if (pictures) return fallback ?? <LiveStream id={id} hd={hd} smooth alt={alt} />
   return (
     <div className="live-pic">
       <video ref={ref} muted autoPlay playsInline disablePictureInPicture aria-label={alt} />
       {!playing && <img className="live-poster" src={snapshotURL(id, n + 1)} alt={alt} draggable={false} />}
     </div>
   )
+}
+
+/** A camera's tile on the Live page: its small stream as live video while the
+ *  tile is on screen (`video`: an RTSP camera, and few enough of them to play
+ *  at once), else its newest picture, refreshed. */
+export function LiveTile({ id, video, every = 1500, alt = '' }: { id: number; video: boolean; every?: number; alt?: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const visible = useVisible(box)
+  const pictures = <LivePicture id={id} every={every} alt={alt} />
+  return <div ref={box}>{video && visible ? <LiveVideo id={id} alt={alt} fallback={pictures} /> : pictures}</div>
 }
 
 /** A camera's online dot. */

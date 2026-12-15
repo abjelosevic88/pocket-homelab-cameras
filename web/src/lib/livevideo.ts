@@ -74,8 +74,14 @@ function concat(chunks: Uint8Array[]): Uint8Array {
   return out
 }
 
-/** How far behind the newest picture the video plays (seconds), and when it jumps ahead. */
-const LIVE_TARGET = 0.08, LIVE_JUMP = 0.5
+/**
+ * How far behind the newest picture the video plays (seconds). Pictures do
+ * not arrive evenly (Wi-Fi cameras least of all), so the player keeps a
+ * little in hand: it starts at LIVE_START, keeps more each time the picture
+ * stops to wait (and remembers that less was too little), and goes back
+ * down slowly while it runs smoothly.
+ */
+const LIVE_MIN = 0.15, LIVE_START = 0.3, LIVE_MAX = 2
 
 export type LiveState = 'playing' | 'failed' | 'unsupported' | 'ended'
 
@@ -104,23 +110,47 @@ export function playLive(video: HTMLVideoElement, url: string, onState: (s: Live
   // no picture after this long (a camera with a long key-frame gap, or video the browser will not decode)
   const watchdog = window.setTimeout(() => { if (!played) finish('failed') }, 15000)
 
-  // Stay as close to the newest picture as the stream allows: a jump when far
-  // behind (ffmpeg's first second arrives in one go, and a network hiccup
-  // piles pictures up), a slightly faster play when a little behind.
-  let jumped = false
+  // Stay as close to the newest picture as the stream allows without the
+  // picture stopping: a jump when far behind (the first second arrives in one
+  // go, and a network hiccup piles pictures up), a slightly faster play when
+  // a little behind, a slightly slower one when nearly out of pictures (that
+  // is not seen; a stop is).
+  let jumped = false, target = LIVE_START, floor = LIVE_MIN, lastSeek = 0, playedAt = 0, lastStall = 0
+  let lastEase = performance.now(), lastFloorEase = performance.now()
   const keepLive = () => {
     const b = video.buffered
     if (!b.length || stopped) return
+    const now = performance.now()
     const start = b.start(b.length - 1), end = b.end(b.length - 1)
     const behind = end - video.currentTime
-    if (video.currentTime < start || behind > LIVE_JUMP || (!jumped && behind > LIVE_TARGET * 2)) {
-      video.currentTime = Math.max(start, end - LIVE_TARGET)
+    if (now - lastEase > 30000) { target = Math.max(floor, target * 0.85); lastEase = now }
+    if (now - lastFloorEase > 600000) { floor = Math.max(LIVE_MIN, floor * 0.9); lastFloorEase = now }
+    if (played && now - playedAt > 1000) jumped = true // the jump to the newest picture is for the start only
+    if (video.currentTime < start || behind > target + Math.max(1, target) || (!jumped && behind > target * 1.5)) {
+      video.currentTime = Math.max(start, end - target)
       jumped = true
-    } else if (behind > LIVE_TARGET * 2.5) video.playbackRate = 1.15
-    else if (behind < LIVE_TARGET * 1.2) video.playbackRate = 1
+      lastSeek = now
+      if (video.playbackRate !== 1) video.playbackRate = 1
+    } else {
+      const off = behind - target, rate = video.playbackRate
+      let want = rate
+      if (rate > 1) want = off < 0.03 ? 1 : off > 0.6 ? 1.25 : rate
+      else if (rate < 1) want = off > -target * 0.25 ? 1 : rate
+      else want = off > 0.6 ? 1.25 : off > 0.15 ? 1.1 : off < -target * 0.6 ? 0.9 : 1
+      if (want !== rate) video.playbackRate = want
+    }
     if (video.paused) video.play().catch(() => {})
   }
-  const ticker = window.setInterval(keepLive, 200)
+  // the picture stopped to wait for the next one (not because of a jump of ours): keep more in hand
+  const onWaiting = () => {
+    const now = performance.now()
+    // (not while it is still settling after the start, and once for a run of stops)
+    if (!played || stopped || video.seeking || now - lastSeek < 500 || now - playedAt < 1500 || now - lastStall < 1000) return
+    floor = Math.min(LIVE_MAX, Math.max(floor, target * 1.15))
+    target = Math.min(LIVE_MAX, target * 1.5)
+    lastStall = lastEase = lastFloorEase = now
+  }
+  const ticker = window.setInterval(keepLive, 100)
   const pump = () => {
     if (!sb || sb.updating || stopped) return
     const b = video.buffered
@@ -131,10 +161,11 @@ export function playLive(video: HTMLVideoElement, url: string, onState: (s: Live
     const chunk = concat(queue.splice(0))
     try { sb.appendBuffer(chunk as BufferSource) } catch { finish('failed') }
   }
-  const onPlaying = () => { if (!played && !stopped) { played = true; window.clearTimeout(watchdog); onState('playing') } }
+  const onPlaying = () => { if (!played && !stopped) { played = true; playedAt = performance.now(); window.clearTimeout(watchdog); onState('playing') } }
   const onError = () => finish('failed')
   video.addEventListener('playing', onPlaying)
   video.addEventListener('error', onError)
+  video.addEventListener('waiting', onWaiting)
   video.disableRemotePlayback = true // ManagedMediaSource wants it
   const objURL = URL.createObjectURL(ms)
   video.src = objURL
@@ -182,6 +213,7 @@ export function playLive(video: HTMLVideoElement, url: string, onState: (s: Live
     window.clearInterval(ticker)
     video.removeEventListener('playing', onPlaying)
     video.removeEventListener('error', onError)
+    video.removeEventListener('waiting', onWaiting)
     video.removeAttribute('src')
     video.load()
     URL.revokeObjectURL(objURL)

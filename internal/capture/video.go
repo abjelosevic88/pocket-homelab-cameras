@@ -49,7 +49,10 @@ func (v LiveVideo) Run(ctx context.Context, w io.Writer, flush func()) (int64, e
 	if UseRelay(v.URL) {
 		// the camera's shared stream, from its newest key frame: the MP4 header
 		// gets the parameter sets even when the camera's RTSP description has none
-		cmd, err := newRelayed(ctx, v.URL, []string{"-fflags", "nobuffer", "-probesize", "200000", "-analyzeduration", "500000"}, v.outArgs())
+		// (no "nobuffer": that throws away what ffmpeg read while it looked at
+		// the stream, key frame included, and the video then starts only at
+		// the camera's next key frame, up to seconds later)
+		cmd, err := newRelayed(ctx, v.URL, []string{"-probesize", "200000", "-analyzeduration", "100000"}, v.outArgs())
 		if err != nil {
 			return 0, err
 		}

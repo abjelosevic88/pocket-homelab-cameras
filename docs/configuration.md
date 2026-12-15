@@ -13,6 +13,7 @@ Environment variables; every one has a default. Personal settings (modes, notifi
 | `DETECT_FPS` | `3` | Pictures a second checked for movement per camera (and the live view's rate) |
 | `ENGINE` | `true` | Run the cameras. `false` serves the pages and API only (tests, a second copy) |
 | `FFMPEG` / `FFPROBE` | from `PATH` | ffmpeg for RTSP cameras, recording and clips (in the container image) |
+| `STREAM_RETIME` | per camera | Some cameras (TP-Link Tapo) stamp their pictures and sound badly, which plays as a burst and a freeze every second. Pocket Cameras notices and evens the timestamps out for those cameras only. `off` never does, `on` does for every RTSP camera |
 | `AUTH_MODE` | `local` | `local` (passwords), `proxy` (a header from your reverse proxy), `none` (one user, for trying it out) |
 | `SECURE_COOKIES` | `false` | Set `true` behind HTTPS |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | – | The first account, made on an empty database |
