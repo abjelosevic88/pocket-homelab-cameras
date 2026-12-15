@@ -337,6 +337,23 @@ a.chip:hover { background: color-mix(in srgb, var(--tone, var(--muted)) 22%, tra
 .cam-page { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .cam-live { border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
 .cam-live .live-pic { aspect-ratio: 16 / 9; }
+.cam-stage { position: relative; }
+/* buttons on the picture: the speaker, and the arrows that turn the camera */
+.pic-btn { position: absolute; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: #fff; background: rgba(13, 15, 18, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: background .12s, opacity .15s, transform .08s; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.pic-btn:hover { background: rgba(13, 15, 18, .65); }
+.pic-btn.on, .pic-btn:active { background: var(--accent); }
+.pic-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pic-sound { right: 10px; bottom: 10px; touch-action: manipulation; }
+.turn-pad { position: absolute; inset: 0; pointer-events: none; }
+.turn-pad .pic-btn { pointer-events: auto; opacity: .8; }
+.turn-up { top: 10px; left: calc(50% - 19px); }
+.turn-down { bottom: 10px; left: calc(50% - 19px); }
+.turn-left { left: 10px; top: calc(50% - 19px); }
+.turn-right { right: 10px; top: calc(50% - 19px); }
+.turn-pad .pic-btn.on { opacity: 1; transform: scale(1.08); }
+.turn-zoom { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; pointer-events: auto; }
+.turn-zoom .pic-btn { position: static; }
+@media (hover: hover) and (min-width: 768px) { .turn-pad .pic-btn { opacity: 0; } .cam-stage:hover .turn-pad .pic-btn, .turn-pad .pic-btn:focus-visible, .turn-pad .pic-btn.on { opacity: .9; } }
 .cam-live-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; }
 @media (min-width: 1100px) { .cam-live .live-pic { width: 100%; max-height: 62vh; } .cam-live .live-pic img, .cam-live .live-pic video { object-fit: contain; } }
 .day-nav { gap: 6px; }

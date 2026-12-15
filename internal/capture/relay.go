@@ -225,11 +225,24 @@ func (r *relay) run(ctx context.Context) {
 // relayArgs: the camera's video as it is; its sound as AAC (MPEG-TS cannot
 // carry the G.711 most cameras send, and recordings want AAC anyway). Video
 // leaves as it comes instead of waiting to be interleaved with the encoded
-// sound (that wait held every picture back about 0.3 s).
+// sound (that wait held every picture back about 0.3 s), and every piece of
+// sound leaves as it is made instead of waiting for a full packet (a live
+// viewer who listens would hear it up to 0.4 s later).
 func relayArgs(url string) []string {
 	return append(inputArgs(url),
 		"-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "64k",
-		"-max_interleave_delta", "1", "-f", "mpegts", "-flush_packets", "1", "pipe:1")
+		"-max_interleave_delta", "1", "-f", "mpegts", "-pes_payload_size", "0", "-flush_packets", "1", "pipe:1")
+}
+
+// sounds remembers which camera addresses send sound (address → bool), from
+// the stream itself.
+var sounds sync.Map
+
+// HasSound is whether the camera at url sends sound (false until its stream
+// was read once).
+func HasSound(url string) bool {
+	v, ok := sounds.Load(url)
+	return ok && v.(bool)
 }
 
 func (r *relay) read(ctx context.Context) error {
@@ -305,6 +318,7 @@ func (r *relay) feed(pkts []byte) {
 				if vpid, codec := pmtVideo(p); vpid > 0 {
 					r.videoPID, r.codec = vpid, codec
 					r.soundPID = pmtSound(p)
+					sounds.Store(r.url, r.soundPID >= 0)
 					close(r.ready)
 				}
 			}

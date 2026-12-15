@@ -790,7 +790,7 @@ func (s *Server) handleLive(w http.ResponseWriter, r *http.Request) {
 
 // handleLiveVideo sends an RTSP camera's video as it is (fragmented MP4) for
 // the browser to play: the full-quality stream with hd=1, else the small
-// one. 415 when the browser could not play what the camera sends (the page
+// one; with its sound with sound=1 (X-Sound says whether it has any). 415 when the browser could not play what the camera sends (the page
 // then shows pictures instead).
 func (s *Server) handleLiveVideo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -831,9 +831,13 @@ func (s *Server) handleLiveVideo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.Header().Set("X-Codec", codec)
+	has := capture.HasSound(url)
+	if has {
+		w.Header().Set("X-Sound", "1")
+	}
 	w.WriteHeader(http.StatusOK)
 	fl.Flush()
-	if _, err := (capture.LiveVideo{URL: url, Codec: codec}).Run(ctx, w, fl.Flush); err != nil {
+	if _, err := (capture.LiveVideo{URL: url, Codec: codec, Sound: has && queryBool(r, "sound")}).Run(ctx, w, fl.Flush); err != nil {
 		s.log.Debug("live video ended", "camera", c.ID, "err", err)
 	}
 }

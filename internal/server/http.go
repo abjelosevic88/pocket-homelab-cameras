@@ -95,6 +95,12 @@ func (s *Server) Router() http.Handler {
 				r.Post("/cameras/{id}/share-key", s.handleShareKey)
 				r.Post("/cameras/{id}/ring", s.handleRing)
 				r.Post("/cameras/{id}/trigger", s.handleTrigger)
+				r.Get("/cameras/{id}/ptz", s.handlePTZ)
+				r.Post("/cameras/{id}/ptz/move", s.handlePTZMove)
+				r.Post("/cameras/{id}/ptz/stop", s.handlePTZStop)
+				r.Post("/cameras/{id}/ptz/presets", s.handlePTZSavePreset)
+				r.Post("/cameras/{id}/ptz/presets/{token}/go", s.handlePTZGoto)
+				r.Delete("/cameras/{id}/ptz/presets/{token}", s.handlePTZRemovePreset)
 
 				// events
 				r.Get("/events", s.handleEvents)

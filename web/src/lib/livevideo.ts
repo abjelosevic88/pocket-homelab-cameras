@@ -90,9 +90,11 @@ export type LiveState = 'playing' | 'failed' | 'unsupported' | 'ended'
  * once the first picture shows; 'failed' when it never could (the browser
  * could not start it this time: try again); 'unsupported' when this browser
  * cannot play the camera's video (show pictures instead); 'ended' when a
- * stream that played stopped (try again).
+ * stream that played stopped (try again). onSound: whether the camera sends
+ * sound (ask for it with sound=1 in url; the page decides whether it is heard,
+ * with video.muted).
  */
-export function playLive(video: HTMLVideoElement, url: string, onState: (s: LiveState) => void): () => void {
+export function playLive(video: HTMLVideoElement, url: string, onState: (s: LiveState) => void, onSound?: (has: boolean) => void): () => void {
   const MS = mediaSource()
   if (!MS) { onState('unsupported'); return () => {} }
   const ac = new AbortController()
@@ -132,14 +134,19 @@ export function playLive(video: HTMLVideoElement, url: string, onState: (s: Live
       lastSeek = now
       if (video.playbackRate !== 1) video.playbackRate = 1
     } else {
+      // (smaller changes of speed while someone listens: sound played much
+      // faster or slower is heard)
+      const loud = !video.muted
+      const fast = loud ? 1.04 : 1.1, faster = loud ? 1.1 : 1.25, slow = loud ? 0.96 : 0.9
       const off = behind - target, rate = video.playbackRate
       let want = rate
-      if (rate > 1) want = off < 0.03 ? 1 : off > 0.6 ? 1.25 : rate
-      else if (rate < 1) want = off > -target * 0.25 ? 1 : rate
-      else want = off > 0.6 ? 1.25 : off > 0.15 ? 1.1 : off < -target * 0.6 ? 0.9 : 1
+      if (rate > 1) want = off < 0.03 ? 1 : off > 0.6 ? faster : Math.min(rate, faster)
+      else if (rate < 1) want = off > -target * 0.25 ? 1 : slow
+      else want = off > 0.6 ? faster : off > (loud ? 0.25 : 0.15) ? fast : off < -target * 0.6 ? slow : 1 // (sound arrives in pieces of an eighth of a second)
       if (want !== rate) video.playbackRate = want
     }
-    if (video.paused) video.play().catch(() => {})
+    // a browser that will not start sound without a tap: play without it
+    if (video.paused) video.play().catch(e => { if ((e as Error)?.name === 'NotAllowedError' && !video.muted) video.muted = true })
   }
   // the picture stopped to wait for the next one (not because of a jump of ours): keep more in hand
   const onWaiting = () => {
@@ -175,6 +182,7 @@ export function playLive(video: HTMLVideoElement, url: string, onState: (s: Live
       const res = await fetch(url, { signal: ac.signal, credentials: 'same-origin' })
       if (res.status === 415) { finish('unsupported'); return }
       if (!res.ok || !res.body) { finish('failed'); return }
+      onSound?.(res.headers.get('X-Sound') === '1')
       const reader = res.body.getReader()
       let head: Uint8Array[] = []
       for (;;) {
@@ -188,8 +196,9 @@ export function playLive(video: HTMLVideoElement, url: string, onState: (s: Live
           const end = initEnd(all)
           if (end < 0) { if (all.length > 4 << 20) { finish('failed'); return } continue }
           const codec = codecFromInit(all.subarray(0, end))
-          const type = `video/mp4; codecs="${codec}"`
           if (!codec) { finish('failed'); return }
+          // with the camera's sound (AAC) when the stream carries it
+          const type = `video/mp4; codecs="${codec}${findBox(all.subarray(0, end), 'mp4a') >= 0 ? ',mp4a.40.2' : ''}"`
           if (!MS.isTypeSupported(type)) { finish('unsupported'); return }
           sb = ms.addSourceBuffer(type)
           sb.addEventListener('updateend', () => { keepLive(); pump() })

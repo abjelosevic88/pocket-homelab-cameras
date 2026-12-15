@@ -95,13 +95,19 @@ export function LiveStream({ id, hd, smooth, alt = '', onError }: { id: number; 
 }
 
 /** An RTSP camera's live video as the camera sends it (its own rate, little
- *  delay); pictures instead where the browser cannot play it. */
-export function LiveVideo({ id, hd, alt = '', fallback }: { id: number; hd?: boolean; alt?: string; fallback?: React.ReactNode }) {
+ *  delay); pictures instead where the browser cannot play it. withSound: a
+ *  speaker button on the picture when the camera sends sound (off until it
+ *  is tapped: browsers start sound only after a tap). */
+export function LiveVideo({ id, hd, alt = '', fallback, withSound }: { id: number; hd?: boolean; alt?: string; fallback?: React.ReactNode; withSound?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null)
+  const { toast } = useToast()
   const [pictures, setPictures] = useState(() => !mediaSource())
   const [playing, setPlaying] = useState(false)
   const [n, setN] = useState(0)
   const [visible, setVisible] = useState(document.visibilityState === 'visible')
+  const [hasSound, setHasSound] = useState(false)
+  const [sound, setSound] = useState(false) // the stream carries the sound (from the first tap on)
+  const [loud, setLoud] = useState(false)   // and it is heard
   useEffect(() => {
     const h = () => setVisible(document.visibilityState === 'visible')
     document.addEventListener('visibilitychange', h)
@@ -109,24 +115,40 @@ export function LiveVideo({ id, hd, alt = '', fallback }: { id: number; hd?: boo
   }, [])
   const fails = useRef(0)
   useEffect(() => { setPictures(!mediaSource()); fails.current = 0 }, [id, hd])
+  useEffect(() => { setSound(false); setLoud(false); setHasSound(false) }, [id])
   useEffect(() => {
     const v = ref.current
     if (pictures || !visible || !v) return
     setPlaying(false)
     let again = 0
-    const stop = playLive(v, `${liveVideoURL(id, hd)}&n=${n}`, s => {
+    const stop = playLive(v, `${liveVideoURL(id, hd, sound)}&n=${n}`, s => {
       if (s === 'playing') { setPlaying(true); fails.current = 0 }
-      else if (s === 'unsupported') setPictures(true)
+      else if (s === 'unsupported' && !sound) setPictures(true)
+      else if ((s === 'failed' || s === 'unsupported') && sound) {
+        // the picture played without the sound: go back to that
+        v.muted = true
+        setSound(false); setLoud(false)
+        toast('The sound could not be played here', 'err')
+      }
       else if (s === 'failed' && ++fails.current >= 3) setPictures(true) // the camera was busy or slow three times running
       else { setPlaying(false); again = window.setTimeout(() => setN(x => x + 1), s === 'failed' ? 1500 : 1000) }
-    })
+    }, withSound ? setHasSound : undefined)
     return () => { stop(); window.clearTimeout(again) }
-  }, [id, hd, pictures, visible, n])
+  }, [id, hd, pictures, visible, n, sound, withSound, toast])
   if (pictures) return fallback ?? <LiveStream id={id} hd={hd} smooth alt={alt} />
+  // in the tap itself: that is what lets a browser start sound
+  const toggleSound = () => {
+    const v = ref.current
+    if (!v) return
+    v.muted = loud
+    setLoud(!loud)
+    if (!loud) setSound(true)
+  }
   return (
     <div className="live-pic">
-      <video ref={ref} muted autoPlay playsInline disablePictureInPicture aria-label={alt} />
+      <video ref={ref} muted={!loud} autoPlay playsInline disablePictureInPicture aria-label={alt} onVolumeChange={e => setLoud(!e.currentTarget.muted)} />
       {!playing && <img className="live-poster" src={snapshotURL(id, n + 1)} alt={alt} draggable={false} />}
+      {withSound && hasSound && <button type="button" className={`pic-btn pic-sound ${loud ? 'on' : ''}`} onClick={toggleSound} title={loud ? 'Sound off' : 'Hear the camera'} aria-label={loud ? 'Sound off' : 'Hear the camera'} aria-pressed={loud}><Icon name={loud ? 'volume' : 'volume-x'} size={17} /></button>}
     </div>
   )
 }

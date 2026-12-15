@@ -49,7 +49,8 @@ type Server struct {
 	statusMu    sync.Mutex
 	statusCache map[string]cachedState
 
-	engine *engine // the cameras, running
+	engine *engine  // the cameras, running
+	ptz    ptzState // turning cameras (see ptz.go)
 }
 
 type resolvedURL struct {

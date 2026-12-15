@@ -16,6 +16,7 @@ import (
 type LiveVideo struct {
 	URL   string
 	Codec string // from Probe: "h264" or "hevc"
+	Sound bool   // with the camera's sound (RTSP cameras that send any)
 }
 
 // Playable is whether a browser can play this codec as live video.
@@ -24,8 +25,22 @@ func Playable(codec string) bool { return codec == "h264" || codec == "hevc" }
 // outArgs are ffmpeg's output options.
 func (v LiveVideo) outArgs() []string {
 	args := []string{"-an", "-c:v", "copy"}
+	if v.Sound {
+		// the relay's AAC as it is, repacked for MP4; the MP4 header waits for
+		// the first piece of sound (delay_moov), which is where the sound's
+		// description comes from (with empty_moov browsers get none)
+		args = []string{"-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-bsf:a", "aac_adtstoasc"}
+	}
 	if v.Codec == "hevc" {
 		args = append(args, "-tag:v", "hvc1") // Safari plays only hvc1
+	}
+	if v.Sound {
+		// not frag_every_frame: with two tracks ffmpeg (6.1) then stamps a
+		// picture cut off early by a piece of sound with the next picture's
+		// time, and the browser drops one of the two. A fragment as short as can
+		// be, each track in its own, keeps every picture's own time.
+		return append(args, "-f", "mp4", "-movflags", "delay_moov+default_base_moof+separate_moof",
+			"-frag_duration", "1", "-flush_packets", "1", "pipe:1")
 	}
 	return append(args,
 		"-f", "mp4", "-movflags", "empty_moov+default_base_moof+frag_every_frame",
@@ -52,7 +67,12 @@ func (v LiveVideo) Run(ctx context.Context, w io.Writer, flush func()) (int64, e
 		// (no "nobuffer": that throws away what ffmpeg read while it looked at
 		// the stream, key frame included, and the video then starts only at
 		// the camera's next key frame, up to seconds later)
-		cmd, err := newRelayed(ctx, v.URL, []string{"-probesize", "200000", "-analyzeduration", "100000"}, v.outArgs())
+		in := []string{"-probesize", "200000", "-analyzeduration", "100000"}
+		if v.Sound {
+			// far enough to meet the sound behind a big key frame
+			in = []string{"-probesize", "1500000", "-analyzeduration", "400000"}
+		}
+		cmd, err := newRelayed(ctx, v.URL, in, v.outArgs())
 		if err != nil {
 			return 0, err
 		}

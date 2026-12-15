@@ -60,6 +60,7 @@ type worker struct {
 	subs      map[chan []byte]struct{}
 	recording bool
 	recErr    string
+	quiet     time.Time // no movement check until then (the camera is being turned)
 
 	det *capture.Detector
 	ev  *liveEvent
@@ -223,6 +224,20 @@ func (e *engine) offline(id int64) bool {
 	return !w.online && time.Since(since) > offlineAfter
 }
 
+// quiet stops a camera's movement check for a while (it is being turned,
+// and the whole picture moving is not an event).
+func (e *engine) quiet(id int64, d time.Duration) {
+	w := e.get(id)
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	if until := time.Now().Add(d); until.After(w.quiet) {
+		w.quiet = until
+	}
+	w.mu.Unlock()
+}
+
 // latest is the newest picture of a camera (nil = none yet).
 func (e *engine) latest(id int64) ([]byte, time.Time) {
 	w := e.get(id)
@@ -333,6 +348,7 @@ func (w *worker) frame(ctx context.Context, b []byte) {
 	}
 	cam := w.cam
 	det := w.det
+	quiet := now.Before(w.quiet)
 	w.mu.Unlock()
 	bg := context.WithoutCancel(ctx)
 	if saveSeen {
@@ -342,6 +358,10 @@ func (w *worker) frame(ctx context.Context, b []byte) {
 		s.cameraBack(bg, cam)
 	}
 	if det == nil {
+		return
+	}
+	if quiet {
+		det.Reset() // the camera is being turned: learn the new view afterwards
 		return
 	}
 	m, err := det.FeedJPEG(b)

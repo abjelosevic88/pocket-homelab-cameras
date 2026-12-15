@@ -60,6 +60,10 @@ func NewDetector(zones []Zone, sensitivity int) *Detector {
 	return &Detector{zones: zones, thresh: float32(40 - 2.5*s), minArea: 0.06 * math.Pow(0.6, s-1)}
 }
 
+// Reset forgets the picture the detector compares with (the camera now
+// looks somewhere else); the next one is the new background.
+func (d *Detector) Reset() { d.ready, d.streak, d.skip = false, 0, 0 }
+
 // FeedJPEG decodes and checks one picture.
 func (d *Detector) FeedJPEG(b []byte) (Motion, error) {
 	img, err := jpeg.Decode(bytes.NewReader(b))

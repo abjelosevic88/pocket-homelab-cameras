@@ -15,6 +15,7 @@ import { ZonesEditor } from '../components/Zones'
 import { CameraDialog, useList } from '../components/dialogs'
 import { Select } from '../components/Select'
 import { useCrumb } from '../components/Layout'
+import { Places, TurnPad, useTurning } from '../components/Turn'
 
 type Tab = 'day' | 'events' | 'areas' | 'settings'
 
@@ -37,6 +38,7 @@ export default function CameraPage() {
   }, [load])
   useOnChange(load)
   useCrumb(cam?.name, '/cameras')
+  const [turning, setPlaces] = useTurning(cam)
   if (err) return <Empty title="Camera not found" icon="camera"><p>{err}</p><Link to="/" className="btn">Back to live</Link></Empty>
   if (!cam) return <Loading />
   const tabs: { id: Tab; label: string; icon: string }[] = [{ id: 'day', label: 'Day', icon: 'video' }, { id: 'events', label: 'Events', icon: 'bell' }]
@@ -45,12 +47,16 @@ export default function CameraPage() {
   return (
     <div className="cam-page">
       <div className="cam-live">
-        {cam.enabled ? (cam.kind === 'rtsp' ? <LiveVideo id={cam.id} hd={hd} alt={cam.name} /> : <LiveStream id={cam.id} alt={cam.name} />) : <div className="live-pic"><div className="live-pic-off"><Icon name="pause" size={26} /><span>Switched off — switch it on in Settings below</span></div></div>}
+        <div className="cam-stage">
+        {cam.enabled ? (cam.kind === 'rtsp' ? <LiveVideo id={cam.id} hd={hd} alt={cam.name} withSound /> : <LiveStream id={cam.id} alt={cam.name} />) : <div className="live-pic"><div className="live-pic-off"><Icon name="pause" size={26} /><span>Switched off — switch it on in Settings below</span></div></div>}
+        {turning?.supported && st.online && <TurnPad id={cam.id} zoom={turning.zoom} />}
+        </div>
         <div className="cam-live-bar">
           <Dot tone={!cam.enabled ? 'off' : st.online ? (st.event ? 'move' : 'ok') : 'bad'} />
           <span className="small">{!cam.enabled ? 'Switched off' : st.online ? (st.event ? 'Something is moving' : 'Live') : `Offline${st.error ? ` — ${st.error}` : ''}`}</span>
           {st.recording && <span className="rec-badge"><Icon name="rec" size={9} strokeWidth={0} />REC</span>}
           <span className="grow" />
+          {turning?.supported && <Places id={cam.id} turning={turning} onPlaces={setPlaces} />}
           {cam.kind === 'rtsp' && cam.enabled && <button type="button" className={`btn sm ${hd ? 'primary' : 'ghost'}`} onClick={() => setHd(h => !h)} title="Full quality (uses more of the server and your connection)">HD</button>}
           <a className="btn ghost sm icon-only" href={`${snapshotURL(cam.id)}?download=1`} title="Save a picture" aria-label="Save a picture"><Icon name="download" size={15} /></a>
         </div>
@@ -61,6 +67,7 @@ export default function CameraPage() {
       {tab === 'day' && <DayTab cam={cam} />}
       {tab === 'events' && <CamEvents cam={cam} />}
       {tab === 'areas' && cam.mine && <AreasTab cam={cam} onSaved={load} />}
+      {tab === 'settings' && cam.mine && turning?.trouble && <div className="callout warn"><Icon name="alert" size={15} /><div>Turning the camera from here: {turning.why}</div></div>}
       {tab === 'settings' && cam.mine && <SettingsTab cam={cam} onSaved={load} onDeleted={() => navigate('/cameras')} />}
       {!cam.mine && <ViewerAlerts cam={cam} onSaved={load} />}
     </div>

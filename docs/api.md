@@ -43,12 +43,19 @@ The same things in the shape every Pocket app answers in (Pocket Core's capabili
 | `PUT /cameras/order` | `{ids: [3, 1, 2]}` |
 | `GET /cameras/ID/snapshot.jpg` | The picture now (`?download=1`) |
 | `GET /cameras/ID/live.mjpg` | The live MJPEG stream (`?hd=1` the full stream, RTSP cameras) |
+| `GET /cameras/ID/live.mp4` | The live video as the camera sends it, fragmented MP4 (`?hd=1` the full stream, `?sound=1` with its sound; the answer's `X-Sound: 1` says the camera has sound) |
 | `GET /cameras/ID/export.mp4?from=&to=` | Video cut from the recordings (at most 30 minutes) |
 | `PUT /cameras/ID/shares` | `{shares: [{user_id, notify}]}` |
 | `PUT /cameras/ID/notify` | `{notify}` — alerts of a camera shared with you, for you |
 | `POST /cameras/ID/share-key` | `{on}` → `share_urls` (`/s/<key>/snapshot.jpg`, `/s/<key>/live.mjpg`, no sign-in) |
 | `POST /cameras/ID/ring` | The doorbell: an event with the picture now and an alert in every mode (`{note}`) |
 | `POST /cameras/ID/trigger` | An outside alarm (`{note: "Back door opened"}`): an event with the picture, alerting like movement |
+| `GET /cameras/ID/ptz` | Whether the camera can be turned (ONVIF): `{supported, why, zoom, max_presets, presets: [{token, name}]}` — the owner only, like the rest below |
+| `POST /cameras/ID/ptz/move` | `{x, y, z}` each -1…1 (right, up, zoom in): the camera turns until `…/ptz/stop`, or 1.2 s after the last `move` (repeat it while a button is held) |
+| `POST /cameras/ID/ptz/stop` | Stops it |
+| `POST /cameras/ID/ptz/presets` | `{name}`: remembers where the camera looks now → `{presets}` |
+| `POST /cameras/ID/ptz/presets/TOKEN/go` | Turns to a remembered place |
+| `DELETE /cameras/ID/ptz/presets/TOKEN` | Forgets it → `{presets}` |
 
 ## Events
 

@@ -51,6 +51,8 @@
 - **Find cameras** on your network: the ones Pocket Network knows, or a scan of an address range.
 - **Bring them over from Frigate**: its `config.yml` with the streams (go2rtc restreams followed back to the camera), recording, zones, motion masks and tracked objects.
 - **Live**: every camera in a grid that never flickers, one camera big with **HD** (the full stream), a picture to save.
+- **Turn the camera** from its live picture: arrows at the picture's edges (hold to keep turning, tap for a small step), zoom where the camera has one, and **places** it remembers (“Front door”, “Window”) to turn back to with one tap. Any camera with a motor that speaks ONVIF — TP-Link Tapo, Reolink, Hikvision, Dahua… Turning never counts as movement.
+- **Hear the camera**: a speaker button on the live picture when the camera sends sound.
 - **Share** a camera with others on the box (they watch and get its alerts; they cannot change it). A **secret address** for Home Assistant, a wall tablet or Homepage.
 
 **Events**
