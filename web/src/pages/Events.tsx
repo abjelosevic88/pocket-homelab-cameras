@@ -14,6 +14,16 @@ import { useCrumb } from '../components/Layout'
 
 const WHEN = [{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: 'all', label: 'All' }]
 
+/** Why an event's clip could not be played, in the server's words. */
+async function clipTrouble(id: number): Promise<string> {
+  try {
+    const res = await fetch(`${V1}/events/${id}/clip.mp4`, { credentials: 'same-origin', headers: { Range: 'bytes=0-0' } })
+    if (!res.ok) { const j = await res.json().catch(() => null); if (j?.error) return `The clip could not be made: ${j.error}` }
+    else void res.body?.cancel()
+  } catch { /* the plain message */ }
+  return 'The clip could not be made'
+}
+
 export default function Events() {
   const [params, setParams] = useSearchParams()
   const { toast } = useToast()
@@ -171,7 +181,7 @@ export function EventPage() {
     <div className="event-page">
       <div className="event-view">
         <div className="event-media">
-          {clip ? <video src={`${V1}/events/${e.id}/clip.mp4`} controls autoPlay muted playsInline className="event-video" onError={() => { toast('The clip could not be made', 'err'); setClip(false) }} />
+          {clip ? <video src={`${V1}/events/${e.id}/clip.mp4`} controls autoPlay muted playsInline className="event-video" onError={() => { clipTrouble(e.id).then(why => toast(why, 'err')); setClip(false) }} />
             : e.frames > 0 ? <div className="event-pic">
               <img src={pictureURL(e, frame)} alt={e.summary} />
               {box && frame === e.best && !e.nothing && <span className="event-box" style={{ left: `${box[0] * 100}%`, top: `${box[1] * 100}%`, width: `${box[2] * 100}%`, height: `${box[3] * 100}%` }} />}
@@ -183,6 +193,7 @@ export function EventPage() {
             {canClip && <button type="button" className={`btn sm ${clip ? '' : 'primary'}`} onClick={() => setClip(c => !c)}><Icon name={clip ? 'image' : 'play'} size={14} />{clip ? 'Pictures' : 'Play the clip'}</button>}
             <button type="button" className="btn ghost icon-only" disabled={!next} onClick={() => navigate(`/events/${next}`)} aria-label="The event after" title="The event after (→)"><Icon name="chevron-right" size={16} /></button>
           </div>
+          {clip && e.recorded === false && <p className="muted small" style={{ margin: '0 12px 10px' }}>Made from this event's pictures: the camera was not recording then. Switch recording on on the camera's page to get video.</p>}
         </div>
         <div className="event-side">
           <div className="event-head">

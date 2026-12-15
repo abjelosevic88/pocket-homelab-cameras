@@ -243,6 +243,23 @@ func (s *Server) eventClip(ctx context.Context, ev *store.Event, cam *store.Came
 		return "", err
 	}
 	if len(segs) == 0 {
+		// no video from then (the camera was not recording): the event's own
+		// pictures as a short clip. Not while the event still runs (it would
+		// be kept half done), nor in the first minutes for a camera that does
+		// record (its video of the last minute is not listed yet).
+		started, _ := time.Parse(time.RFC3339Nano, ev.StartedAt)
+		switch {
+		case ev.EndedAt == nil:
+			return "", errors.New("this event is still going on; its clip is ready when it ends")
+		case cam.Record != "off" && time.Since(started) < 3*time.Minute:
+			return "", errors.New("the video of the last minutes is still being written; try again in a minute")
+		case ev.Frames >= 2 && capture.FFmpeg() != "":
+			if err := s.framesClip(ctx, ev.UserID, ev.ID, ev.Frames); err != nil {
+				return "", err
+			}
+			_ = s.store.SetEventClip(ctx, ev.ID, true)
+			return dst, nil
+		}
 		return "", errors.New("nothing was recorded then")
 	}
 	paths := []string{}
