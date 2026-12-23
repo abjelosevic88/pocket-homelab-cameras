@@ -19,7 +19,7 @@ const TABS: { id: TabId; label: string; icon: string; sub: string }[] = [
   { id: 'general', label: 'General', icon: 'settings', sub: 'Home, Away and Night: switching by itself — and dates and the app title.' },
   { id: 'notifications', label: 'Notifications', icon: 'bell', sub: 'What reaches your phone: events in the modes each camera watches, the doorbell, a camera going offline.' },
   { id: 'apps', label: 'Connected apps', icon: 'link', sub: 'Alerts, Network, Movement, Travel, Parcels, Pets, Weather, Chat, Tasks, Notes, Photos, Files, Rooms and Home.' },
-  { id: 'ai', label: 'AI', icon: 'sparkles', sub: 'Who looks at each event: Pocket AI through Core, or your own OpenAI key.' },
+  { id: 'ai', label: 'AI', icon: 'sparkles', sub: 'Whether AI looks at events, and which: Pocket AI through Core, or your own OpenAI key.' },
   { id: 'profile', label: 'Profile', icon: 'user', sub: 'Your name, email and password.' },
   { id: 'people', label: 'People', icon: 'users', sub: 'Everyone who has an account on this box. Each person has their own cameras; share one from its page.' },
   { id: 'tokens', label: 'API & shortcuts', icon: 'key', sub: 'Personal tokens for the doorbell webhook, Home Assistant, Shortcuts and scripts.' },
@@ -245,8 +245,9 @@ function AITab() {
   const shown = !coreOn && f.ai_provider === 'pocket' ? 'openai' : (f.ai_provider || 'auto')
   return (
     <div className="stack loose">
-      <Section title="What the AI does" icon="sparkles" sub="Each event's clearest picture goes to the AI, which says what is there — a person, a vehicle, an animal (one of your pets?), a parcel, or nothing (shadows, rain, a spider on the lens) — in one sentence, and whether it is worth a look. Only real things alert. It knows your pets (Pocket Pets), the parcel due today (Pocket Parcels) and the weather.">
-        <SettingRow title="Ask the AI about each event" help="Off: every movement counts (and alerts in the modes a camera watches)."><Switch checked={f.ai_help} onChange={v => save({ ai_help: v })} label="AI" /></SettingRow>
+      <Section title="What the AI does" icon="sparkles" sub="Off until you switch it on. An event's clearest picture then goes to the AI, which says what is there — a person, a vehicle, an animal (one of your pets?), a parcel, or nothing (shadows, rain, a spider on the lens) — in one sentence, and whether it is worth a look. Only real things alert. It knows your pets (Pocket Pets), the parcel due today (Pocket Parcels) and the weather.">
+        <SettingRow title="Ask the AI about events" help="Every question is a paid request when your AI is a cloud model, and a busy camera can ask hundreds of times a day. The same thing moving again within five minutes is not asked about twice. Off: every movement counts, and alerts in the modes a camera watches."><Switch checked={f.ai_help} onChange={v => save({ ai_help: v })} label="AI" /></SettingRow>
+        {f.ai_help && <SettingRow title="Also when it would not alert" help="Off: the AI is only asked in the modes a camera alerts in, so not about you at home. On: every event gets its sentence, which costs more."><Switch checked={f.ai_always} onChange={v => save({ ai_always: v })} label="Every event" /></SettingRow>}
         <SettingRow title="Pictures may go to the AI" help="Pocket AI may send them on to a cloud model, depending on how it is set up. Off: no picture leaves this server."><Switch checked={f.ai_photos} onChange={v => save({ ai_photos: v })} label="Pictures" /></SettingRow>
         {ai && (ai.ready ? <p className="muted small row" style={{ gap: 6 }}><Icon name="sparkles" size={13} />{ai.provider === 'pocket' ? 'Pocket AI' : 'Your OpenAI key'} is ready.</p>
           : <div className="callout info"><Icon name="info" size={15} /><div>No AI connected{ai.detail ? ` (${ai.detail})` : ''}.{!coreOn && <CoreHint />}</div></div>)}
@@ -489,7 +490,7 @@ function About() {
         <img src="/favicon.svg" alt="" width={48} height={48} />
         <div>
           <h3>Pocket Cameras</h3>
-          <p className="muted small">Your security cameras on your own server: live view, movement in the areas you choose, each event looked at by AI, recordings, Home / Away / Night modes that switch by themselves, and alerts on your phone. One Go binary, one SQLite file, one volume.</p>
+          <p className="muted small">Your security cameras on your own server: live view, movement in the areas you choose, events looked at by AI if you want, recordings, Home / Away / Night modes that switch by themselves, and alerts on your phone. One Go binary, one SQLite file, one volume.</p>
         </div>
       </div>
       <div className="set-stats">

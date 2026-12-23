@@ -51,6 +51,9 @@ type Server struct {
 
 	engine *engine  // the cameras, running
 	ptz    ptzState // turning cameras (see ptz.go)
+
+	looksMu sync.Mutex
+	looks   map[int64]aiLook // the AI's last answer per camera (see check.go)
 }
 
 type resolvedURL struct {

@@ -43,6 +43,60 @@ type aiAnswer struct {
 	Parcel  bool     `json:"parcel"`
 }
 
+// aiRepeat is how long the AI's answer about a camera stands for the next
+// movement there: someone at a desk moves every minute, and is still someone
+// at a desk.
+const aiRepeat = 5 * time.Minute
+
+// aiLook is what the AI last said about a camera's movement.
+type aiLook struct {
+	at      time.Time
+	labels  []string
+	summary string
+}
+
+// worthAsking says whether an event is worth a question to the AI. Movement
+// that cannot alert in the mode of the moment is not, unless the person wants
+// every event described. A ring or an alarm always is.
+func worthAsking(ev *store.Event, cam *store.Camera, st store.Settings) bool {
+	if ev.Kind != "motion" || st.AIAlways {
+		return true
+	}
+	return st.NotifyEvents && slices.Contains(cam.Modes, ev.Mode)
+}
+
+// lastLook returns the AI's answer that still stands for a new movement.
+// Only an ordinary answer this camera alerts on is used again, so a repeat
+// never silences an alert: after "nothing", a cat or something worrying the
+// AI looks again.
+func (s *Server) lastLook(cam *store.Camera, when time.Time) (aiLook, bool) {
+	s.looksMu.Lock()
+	defer s.looksMu.Unlock()
+	l, ok := s.looks[cam.ID]
+	if !ok || when.Sub(l.at) >= aiRepeat || when.Before(l.at) {
+		return aiLook{}, false
+	}
+	for _, x := range l.labels {
+		if slices.Contains(cam.Labels, x) {
+			return l, true
+		}
+	}
+	return aiLook{}, false
+}
+
+func (s *Server) keepLook(cam *store.Camera, ev *store.Event, when time.Time) {
+	s.looksMu.Lock()
+	defer s.looksMu.Unlock()
+	if ev.Worry > 0 {
+		delete(s.looks, cam.ID)
+		return
+	}
+	if s.looks == nil {
+		s.looks = map[int64]aiLook{}
+	}
+	s.looks[cam.ID] = aiLook{at: when, labels: slices.Clone(ev.Labels), summary: ev.Summary}
+}
+
 // checkEvent asks what an event is, then alerts when it should.
 func (s *Server) checkEvent(ctx context.Context, id int64, pic []byte) {
 	ev, err := s.store.EventByID(ctx, id)
@@ -58,13 +112,23 @@ func (s *Server) checkEvent(ctx context.Context, id int64, pic []byte) {
 	ev.Weather = info.weather
 	when, _ := time.Parse(time.RFC3339Nano, ev.StartedAt)
 	ready := false
-	if st.AIHelp && cam.AICheck && st.AIPhotos {
+	if st.AIHelp && cam.AICheck && st.AIPhotos && worthAsking(ev, cam, st) {
 		cl, _, _ := s.aiFor(ctx, cam.UserID, st)
 		ready = cl != nil
+	}
+	look, again := aiLook{}, false
+	if ready && ev.Kind == "motion" {
+		look, again = s.lastLook(cam, when)
 	}
 	switch {
 	case ev.Kind != "motion" && !ready:
 		ev.AIState = "off"
+	case again:
+		ev.AIState = "done"
+		ev.Labels = slices.Clone(look.labels)
+		if look.summary != "" {
+			ev.Summary = clip("More movement shortly after: "+look.summary, 300)
+		}
 	case ready:
 		var a aiAnswer
 		prompt := s.aiPrompt(cam, when, info)
@@ -84,6 +148,9 @@ func (s *Server) checkEvent(ctx context.Context, id int64, pic []byte) {
 		ev.Summary = clip(strings.TrimSpace(a.Summary), 300)
 		ev.Worry = clampInt(a.Worry, 0, 2)
 		ev.Pet = petName(a.Pet, info.pets)
+		if ev.Kind == "motion" {
+			s.keepLook(cam, ev, when)
+		}
 	case cam.Kind == "demo":
 		s.demoTruth(ev, cam, when, info)
 	default:

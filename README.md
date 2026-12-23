@@ -1,6 +1,6 @@
 <p align="center"><img src="web/public/favicon.svg" width="72" alt=""></p>
 <h1 align="center">Pocket Cameras</h1>
-<p align="center">Your security cameras on your own server: every camera live, movement checked in the parts of the picture you choose, each event looked at by AI (a person, a car, a parcel, an animal — or nothing), recordings on a day timeline, Home / Away / Night modes that switch by themselves, and an alert on your phone when it matters. A Frigate replacement.<br>One Go binary, one SQLite file, one volume. Part of the Pocket apps; works on its own too.</p>
+<p align="center">Your security cameras on your own server: every camera live, movement checked in the parts of the picture you choose, events looked at by AI if you want (a person, a car, a parcel, an animal — or nothing), recordings on a day timeline, Home / Away / Night modes that switch by themselves, and an alert on your phone when it matters. A Frigate replacement.<br>One Go binary, one SQLite file, one volume. Part of the Pocket apps; works on its own too.</p>
 <p align="center">
   <a href="https://github.com/abjelosevic88/pocket-homelab-cameras/actions"><img src="https://github.com/abjelosevic88/pocket-homelab-cameras/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/abjelosevic88/pocket-homelab-cameras/pkgs/container/pocket-homelab-cameras"><img src="https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64%20%7C%20armv7-blue" alt="image"></a>
@@ -57,7 +57,7 @@
 
 **Events**
 - Movement is checked a few times a second in the **areas you draw** (watch the path; ignore the street, the tree, the neighbour's window), with a sensitivity from “big things” to “small things”. Light switches and night vision do not count.
-- Each event keeps its pictures (and a clip from the recordings) and its clearest picture goes to **Pocket AI** (or your own OpenAI key): *person, vehicle, animal, parcel or nothing*, one sentence (“A courier leaves a parcel at the front door.”) and whether it is worth a look. Nothing there? No alert.
+- Each event keeps its pictures (and a clip from the recordings) and, when you switch it on in Settings → AI, its clearest picture goes to **Pocket AI** (or your own OpenAI key): *person, vehicle, animal, parcel or nothing*, one sentence (“A courier leaves a parcel at the front door.”) and whether it is worth a look. Nothing there? No alert. It is **off by default**, because every question is a paid request with a cloud model; switched on, it only asks when the camera could alert, and not again about the same thing within five minutes. Without it every movement counts.
 - The AI knows **your pets** (Pocket Pets) so the cat does not wake you, the **parcel due today** (Pocket Parcels: “probably your DHL parcel — headphones”), and the **weather** (Pocket Weather: storms do not alert on their own).
 - **Keep** an event (it stays, with its clip), mark it **nothing there**, a note, and **send it on**: to Pocket Chat, Tasks, Notes (for the insurance), Photos (the fox) or Files.
 - **Doorbell and alarm buttons**: `POST /cameras/ID/ring` from Home Assistant, a Shelly button or a Shortcut keeps the picture and tells you — in every mode.

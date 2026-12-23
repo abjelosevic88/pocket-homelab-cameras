@@ -16,7 +16,7 @@ var boxKeys = map[string]bool{"title": true, "setup_complete": true}
 func (s *Store) defaults() Settings {
 	return Settings{Title: DefaultTitle, DateFormat: "auto", TimeFormat: "auto", WeekStart: 1,
 		Mode: "home", ModeBy: "you", NightFrom: 23, NightTo: 6, AwayTrips: true, HomeRadius: 300, Phones: []string{},
-		FilesFolder: "Cameras", NotesFolder: "Cameras", WeatherCalm: true, PetsQuiet: true, AIHelp: true, AIPhotos: true,
+		FilesFolder: "Cameras", NotesFolder: "Cameras", WeatherCalm: true, PetsQuiet: true, AIHelp: false, AIPhotos: true,
 		NotifyEvents: true, NotifyDoorbell: true, NotifyOffline: true, Cooldown: 2,
 		NotifyFormat: "apprise", Conns: map[string]Conn{}, AIProvider: "auto"}
 }

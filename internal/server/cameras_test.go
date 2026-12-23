@@ -484,3 +484,60 @@ func TestDemoCameraMakesEvents(t *testing.T) {
 		t.Fatalf("events: %+v", evs)
 	}
 }
+
+// Asking the AI costs, so it is off until switched on, and then only asks
+// when the answer could matter.
+func TestAIIsOptIn(t *testing.T) {
+	a := newApp(t, nil)
+	ctx := context.Background()
+	if st, _ := a.st.GetSettings(ctx, a.ids["Alice"]); st.AIHelp || st.AIAlways {
+		t.Fatal("the AI is on before anyone switched it on")
+	}
+	a.ok(a.alice, "PUT", "/api/v1/settings", map[string]any{"ai_help": true, "ai_always": true})
+	if st, _ := a.st.GetSettings(ctx, a.ids["Alice"]); !st.AIHelp || !st.AIAlways {
+		t.Fatal("the switches were not saved")
+	}
+	cam := &store.Camera{ID: 7, Labels: []string{"person"}, Modes: []string{"away", "night"}}
+	on := store.Settings{NotifyEvents: true}
+	for _, c := range []struct {
+		name, kind, mode string
+		st               store.Settings
+		want             bool
+	}{
+		{"at home", "motion", "home", on, false},
+		{"away", "motion", "away", on, true},
+		{"paused", "motion", "off", on, false},
+		{"alerts off", "motion", "away", store.Settings{}, false},
+		{"every event", "motion", "home", store.Settings{AIAlways: true}, true},
+		{"a ring at home", "doorbell", "home", on, true},
+	} {
+		if got := worthAsking(&store.Event{Kind: c.kind, Mode: c.mode}, cam, c.st); got != c.want {
+			t.Errorf("%s: asked = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestAIAnswerStandsForRepeats(t *testing.T) {
+	s, now := &Server{}, time.Now()
+	cam := &store.Camera{ID: 7, Labels: []string{"person"}}
+	if _, ok := s.lastLook(cam, now); ok {
+		t.Fatal("an answer before any question")
+	}
+	s.keepLook(cam, &store.Event{Labels: []string{"person"}, Summary: "A person sits."}, now)
+	if l, ok := s.lastLook(cam, now.Add(time.Minute)); !ok || l.summary != "A person sits." {
+		t.Fatal("asked again a minute later")
+	}
+	if _, ok := s.lastLook(&store.Camera{ID: 8, Labels: cam.Labels}, now); ok {
+		t.Fatal("one camera's answer used for another")
+	}
+	if _, ok := s.lastLook(cam, now.Add(aiRepeat)); ok {
+		t.Fatal("an old answer was used")
+	}
+	// what would not alert, or is worrying, is always looked at again
+	for _, ev := range []*store.Event{{Labels: []string{}}, {Labels: []string{"animal"}}, {Labels: []string{"person"}, Worry: 1}} {
+		s.keepLook(cam, ev, now)
+		if _, ok := s.lastLook(cam, now.Add(time.Minute)); ok {
+			t.Fatalf("not looked at again after %+v", ev.Labels)
+		}
+	}
+}

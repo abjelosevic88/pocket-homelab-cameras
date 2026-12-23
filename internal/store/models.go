@@ -62,7 +62,8 @@ type Settings struct {
 	WeatherCalm bool   `json:"weather_calm"` // no movement-only alerts in a storm
 	PetsQuiet   bool   `json:"pets_quiet"`   // no alerts for your own pets
 	HomeLog     bool   `json:"home_log"`     // write a camera that stays offline a day into its Pocket Home log
-	AIHelp      bool   `json:"ai_help"`      // ask the AI what is in each event
+	AIHelp      bool   `json:"ai_help"`      // ask the AI what is in an event (off until switched on: every question costs)
+	AIAlways    bool   `json:"ai_always"`    // also about movement that would not alert in the mode of the moment
 	AIPhotos    bool   `json:"ai_photos"`    // pictures may go to the AI
 
 	// Notifications.

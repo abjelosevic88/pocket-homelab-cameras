@@ -18,7 +18,7 @@ export type Settings = ConnFields & {
   mode: Mode; mode_at: string; mode_by: string; mode_reason: string; auto_mode: boolean
   night_from: number; night_to: number; away_trips: boolean; away_out: boolean; away_phones: boolean; phones: string[]; home_radius: number
   files_folder: string; notes_folder: string; tasks_list: string; chat_to: string
-  weather_calm: boolean; pets_quiet: boolean; home_log: boolean; ai_help: boolean; ai_photos: boolean
+  weather_calm: boolean; pets_quiet: boolean; home_log: boolean; ai_help: boolean; ai_always: boolean; ai_photos: boolean
   notify_events: boolean; notify_doorbell: boolean; notify_offline: boolean; cooldown: number
   recordings_dir: string; detect_fps: number; storage_cap_gb: number
   notify_url: string; notify_format: string; notify_configured: boolean

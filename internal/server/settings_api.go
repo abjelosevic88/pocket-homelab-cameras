@@ -39,7 +39,7 @@ func (s *Server) publicSettings(ctx context.Context, u *store.User, st store.Set
 		"mode": st.Mode, "mode_at": st.ModeAt, "mode_by": st.ModeBy, "mode_reason": st.ModeReason, "auto_mode": st.AutoMode,
 		"night_from": st.NightFrom, "night_to": st.NightTo, "away_trips": st.AwayTrips, "away_out": st.AwayOut, "away_phones": st.AwayPhones, "phones": st.Phones, "home_radius": st.HomeRadius,
 		"files_folder": st.FilesFolder, "notes_folder": st.NotesFolder, "tasks_list": st.TasksList, "chat_to": st.ChatTo,
-		"weather_calm": st.WeatherCalm, "pets_quiet": st.PetsQuiet, "home_log": st.HomeLog, "ai_help": st.AIHelp, "ai_photos": st.AIPhotos,
+		"weather_calm": st.WeatherCalm, "pets_quiet": st.PetsQuiet, "home_log": st.HomeLog, "ai_help": st.AIHelp, "ai_always": st.AIAlways, "ai_photos": st.AIPhotos,
 		"notify_events": st.NotifyEvents, "notify_doorbell": st.NotifyDoorbell, "notify_offline": st.NotifyOffline, "cooldown": st.Cooldown,
 		"recordings_dir": s.cfg.RecordingsDir, "detect_fps": s.cfg.DetectFPS, "storage_cap_gb": s.cfg.MaxStorageGB,
 		"notify_url": st.NotifyURL, "notify_format": st.NotifyFormat, "notify_configured": st.NotifyURL != "",
@@ -165,7 +165,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	bools := map[string][2]*bool{
 		"away_trips": {&cur.AwayTrips, &in.AwayTrips}, "away_out": {&cur.AwayOut, &in.AwayOut}, "away_phones": {&cur.AwayPhones, &in.AwayPhones},
 		"weather_calm": {&cur.WeatherCalm, &in.WeatherCalm}, "pets_quiet": {&cur.PetsQuiet, &in.PetsQuiet}, "home_log": {&cur.HomeLog, &in.HomeLog},
-		"ai_help": {&cur.AIHelp, &in.AIHelp}, "ai_photos": {&cur.AIPhotos, &in.AIPhotos},
+		"ai_help": {&cur.AIHelp, &in.AIHelp}, "ai_always": {&cur.AIAlways, &in.AIAlways}, "ai_photos": {&cur.AIPhotos, &in.AIPhotos},
 		"notify_events": {&cur.NotifyEvents, &in.NotifyEvents}, "notify_doorbell": {&cur.NotifyDoorbell, &in.NotifyDoorbell}, "notify_offline": {&cur.NotifyOffline, &in.NotifyOffline},
 	}
 	for k, d := range bools {

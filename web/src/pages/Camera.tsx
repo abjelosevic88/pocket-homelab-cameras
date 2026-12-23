@@ -189,7 +189,7 @@ function SettingsTab({ cam, onSaved, onDeleted }: { cam: Camera; onSaved: () => 
           <div className="chips">{MODES.filter(m => m.id !== 'off').map(m => <button key={m.id} type="button" className={`chip-toggle ${cam.modes.includes(m.id) ? 'on' : ''}`} onClick={() => save({ modes: toggle<Mode>(cam.modes, m.id) })}><Icon name={m.icon} size={13} />{m.label}</button>)}</div>
         </SettingRow>
         <SettingRow title="A doorbell" help="A ring always reaches your phone, in every mode (Off too)."><Switch checked={cam.doorbell} onChange={v => save({ doorbell: v })} label="Doorbell" /></SettingRow>
-        <SettingRow title="Ask the AI what it is" help="The clearest picture of each event goes to your AI (Settings → AI), which says person, vehicle, animal, parcel — or nothing, which never alerts."><Switch checked={cam.ai_check} onChange={v => save({ ai_check: v })} label="AI" /></SettingRow>
+        <SettingRow title="Ask the AI what it is" help={settings?.ai_help ? "An event's clearest picture goes to your AI (Settings → AI), which says person, vehicle, animal, parcel — or nothing, which never alerts." : "The AI is switched off for all your cameras. Switch it on in Settings → AI first; until then every movement counts."}><Switch checked={!!settings?.ai_help && cam.ai_check} disabled={!settings?.ai_help} onChange={v => save({ ai_check: v })} label="AI" /></SettingRow>
       </section>
 
       <section className="set-section card-lite">
